@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dustline Rally</title>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#101712;font-family:Impact,"Arial Black",system-ui,sans-serif;touch-action:none;user-select:none}
+canvas{display:block;width:100%;height:100%}
+#hud{position:absolute;inset:0;pointer-events:none;color:white;text-shadow:0 2px 6px #000}
+#top{display:flex;justify-content:space-between;align-items:flex-start;padding:22px 28px}
+.stat small{display:block;font:700 11px Arial;letter-spacing:3px;color:#e7d69a}.stat b{font-size:34px}.stat.right{text-align:right}
+#speed{position:absolute;left:28px;bottom:30px}.speednum{font-size:52px;line-height:.85}.speedunit{font:700 12px Arial;letter-spacing:3px;color:#ddd}
+#progress{position:absolute;left:50%;bottom:28px;transform:translateX(-50%);width:min(420px,42vw);height:8px;background:#ffffff33;border:1px solid #ffffff55;border-radius:8px}.fill{height:100%;width:0;background:#f0c24a;border-radius:8px;box-shadow:0 0 12px #f0c24a}
+#stage{position:absolute;top:82px;left:50%;transform:translateX(-50%);font-size:15px;letter-spacing:4px;color:#eee}
+#count{position:absolute;inset:0;display:grid;place-content:center;font-size:150px;color:#fff;text-shadow:0 8px 20px #000}
+#pause{position:absolute;right:20px;top:72px;pointer-events:auto;width:42px;height:42px;border:1px solid #ffffff66;background:#1118;color:#fff;border-radius:50%;font:700 18px Arial;cursor:pointer}
+#finish{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,86vw);padding:26px;text-align:center;background:#171a17ee;border:2px solid #f0c24a;box-shadow:0 20px 60px #000b}.title{font-size:46px;color:#f0c24a}.result{font:700 16px Arial;margin:12px}.again{pointer-events:auto;margin-top:10px;border:0;background:#f0c24a;color:#18130a;padding:14px 24px;font:900 16px Arial;cursor:pointer}
+#touch{display:none;position:absolute;inset:0;pointer-events:none}.touch{pointer-events:auto;position:absolute;bottom:22px;width:74px;height:74px;border:2px solid #ffffff77;border-radius:50%;background:#0c111178;color:white;font-size:28px}.left{left:18px}.right{left:102px}.pedal{right:18px;background:#e4b63e88}.brake{right:102px}
+@media(pointer:coarse),(max-width:760px){#touch{display:block}#speed{bottom:112px}#progress{bottom:108px}#top{padding:14px 16px}.stat b{font-size:26px}#pause{top:64px}}
+</style>
+</head><body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="top"><div class="stat"><small>POSITION</small><b><span id="pos">1</span>/6</b></div><div class="stat right"><small>TIME</small><b id="time">00:00.000</b></div></div><div id="stage">BLACKRIDGE DESERT • STAGE 01</div><button id="pause">Ⅱ</button><div id="speed"><div class="speednum" id="speednum">0</div><div class="speedunit">KM/H</div></div><div id="progress"><div class="fill" id="fill"></div></div><div id="count">3</div><div id="finish"><div class="title">FINISH</div><div class="result" id="result"></div><button class="again" id="again">RACE AGAIN</button></div><div id="touch"><button class="touch left" id="tl">◀</button><button class="touch right" id="tr">▶</button><button class="touch brake" id="tb">▼</button><button class="touch pedal" id="tg">▲</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const canvas=document.getElementById('c'),hud={pos:document.getElementById('pos'),time:document.getElementById('time'),speed:document.getElementById('speednum'),fill:document.getElementById('fill'),count:document.getElementById('count'),finish:document.getElementById('finish'),result:document.getElementById('result')};
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91a8a3);scene.fog=new THREE.Fog(0x91a8a3,55,180);
+const camera=new THREE.PerspectiveCamera(62,innerWidth/innerHeight,.1,500);const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+scene.add(new THREE.HemisphereLight(0xd9eee8,0x6b5030,1.4));const sun=new THREE.DirectionalLight(0xffe7bd,2);sun.position.set(-25,55,15);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=sun.shadow.camera.bottom=-90;sun.shadow.camera.right=sun.shadow.camera.top=90;scene.add(sun);
+// terrain
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(1000,1000,1,1),new THREE.MeshStandardMaterial({color:0x9b7a48,roughness:1}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+// track: pale road with dark tire ruts
+function ribbon(z,w,roughness){const g=new THREE.PlaneGeometry(w,18,8,2);const m=new THREE.MeshStandardMaterial({color:roughness?0x6d542d:0xb39a61,roughness:1});const q=new THREE.Mesh(g,m);q.rotation.x=-Math.PI/2;q.position.set(0,0.012,z);q.receiveShadow=true;scene.add(q);return q}
+for(let z=-900;z<100;z+=18)ribbon(z,16+Math.sin(z*.012)*3,false);
+for(let z=-900;z<100;z+=18){for(const x of [-4.2,4.2]){const r=new THREE.Mesh(new THREE.PlaneGeometry(.8,18),new THREE.MeshStandardMaterial({color:0x5a4428,roughness:1}));r.rotation.x=-Math.PI/2;r.position.set(x,.018,z);r.receiveShadow=true;scene.add(r)}}
+// rocks, shrubs, posts
+const rand=n=>{let x=Math.sin(n*999)*43758.5453;return x-Math.floor(x)};
+for(let i=0;i<180;i++){const z=-900+rand(i)*1000,x=(rand(i+31)*2-1)*(30+rand(i+7)*70);if(Math.abs(x)<12)continue;const s=.5+rand(i+2)*2.8;if(i%4===0){const g=new THREE.ConeGeometry(s,s*1.2,5);const m=new THREE.MeshStandardMaterial({color:0x665b45,roughness:1});const rock=new THREE.Mesh(g,m);rock.position.set(x,s*.5,-z);rock.rotation.y=rand(i)*6;rock.castShadow=rock.receiveShadow=true;scene.add(rock)}else{const bush=new THREE.Mesh(new THREE.DodecahedronGeometry(s*.7,0),new THREE.MeshStandardMaterial({color:0x586b3c,roughness:1}));bush.position.set(x,s*.35,-z);bush.castShadow=true;scene.add(bush)}}
+for(let i=0;i<20;i++){const z=-i*45-20;for(const x of [-8.5,8.5]){const post=new THREE.Mesh(new THREE.BoxGeometry(.25,1.4,.25),new THREE.MeshStandardMaterial({color:0xe9dfc4}));post.position.set(x,.7,z);post.castShadow=true;scene.add(post)}}
+// car
+function car(color){const g=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(3.2,1,5),new THREE.MeshStandardMaterial({color,metalness:.15,roughness:.55}));body.position.y=1.15;body.castShadow=true;g.add(body);const cab=new THREE.Mesh(new THREE.BoxGeometry(2.7,.8,2.4),new THREE.MeshStandardMaterial({color:0x18232b,metalness:.2,roughness:.3}));cab.position.set(0,1.9,.25);cab.castShadow=true;g.add(cab);for(const x of [-1.7,1.7])for(const zz of [-1.6,1.6]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.72,.72,.55,16),new THREE.MeshStandardMaterial({color:0x171717,roughness:.9}));wheel.rotation.z=Math.PI/2;wheel.position.set(x,.72,zz);wheel.castShadow=true;g.add(wheel)}const roof=new THREE.Mesh(new THREE.BoxGeometry(2.9,.12,1.8),new THREE.MeshStandardMaterial({color:0xb78935}));roof.position.set(0,2.38,.25);g.add(roof);return g}
+const player=car(0xc53d20);scene.add(player);
+const rivals=[];for(let i=0;i<5;i++){const r=car(i%2?0x2d5e87:0xe3dfcf);r.position.set(i%2?3:-3,.15,-8-i*4);r.scale.set(.9,.9,.9);scene.add(r);rivals.push(r)}
+let speed=0,steer=0,distance=0,startTime=0,raceStarted=false,paused=false,finished=false;const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')paused=!paused});addEventListener('keyup',e=>keys[e.code]=false);
+function touch(id,key){const el=document.getElementById(id);el.addEventListener('pointerdown',e=>{e.prevent;keys[key]=true});el.addEventListener('pointerup',()=>keys[key]=false);el.addEventListener('pointercancel',()=>keys[key]=false)}touch('tl','ArrowLeft');touch('tr','ArrowRight');touch('tg','ArrowUp');touch('tb','ArrowDown');
+let countdown=3;hud.count.textContent=countdown;const countdownTimer=setInterval(()=>{countdown--;if(countdown>0)hud.count.textContent=countdown;if(countdown===0){hud.count.textContent='GO';raceStarted=true;startTime=performance.now()}if(countdown<0){hud.count.textContent='';clearInterval(countdownTimer)}},900);
+document.getElementById('pause').onclick=()=>paused=!paused;document.getElementById('again').onclick=()=>location.reload();
+function format(ms){const m=Math.floor(ms/60000),s=Math.floor(ms/1000)%60,n=Math.floor(ms%1000);return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(n).padStart(3,'0')}`}
+let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;if(!paused&&!finished){if(raceStarted){const throttle=keys.ArrowUp||keys.KeyW,brake=keys.ArrowDown||keys.KeyS;speed+=(throttle?24: -4)*dt;if(brake)speed-=32*dt;speed=Math.max(0,Math.min(speed,58));const turn=(keys.ArrowLeft||keys.KeyA?-1:0)+(keys.ArrowRight||keys.KeyD?1:0);steer+=(turn-steer)*Math.min(1,dt*5);distance+=speed*dt*0.72;player.position.x+=steer*dt*(4+speed*.12);player.position.x=Math.max(-8.5,Math.min(8.5,player.position.x));player.rotation.z=steer*-0.12;player.rotation.y=steer*-0.05;rivals.forEach((r,i)=>{r.position.z=player.position.z-distance*1.1+(distance*.05+i*11*-1);r.position.z+=Math.sin(now*.001+i)*.015;r.position.x=4*(i%2?1:-1)+Math.sin(now*.0007+i)*1.3});if(distance>1300){finished=true;hud.finish.style.display='block';hud.result.textContent=`STAGE TIME  ${format(now-startTime)}  •  1ST PLACE`}}}player.position.z=-distance;rivals.forEach(r=>{});camera.position.lerp(new THREE.Vector3(player.position.x*.55,6.2,player.position.z+10.5),.12);camera.lookAt(player.position.x*.2,1.2,player.position.z-12);hud.speed.textContent=Math.round(speed*3.2);hud.fill.style.width=Math.min(100,distance/1300*100)+'%';if(raceStarted&&!finished)hud.time.textContent=format(now-startTime);renderer.render(scene,camera)}requestAnimationFrame(animate);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+</script></body></html>
